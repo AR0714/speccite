@@ -1,6 +1,6 @@
 Creative Commons Attribution 4.0 International (CC BY 4.0)
 
-Copyright (c) 2026 <YOUR NAME>
+Copyright (c) 2026 Ankit Raj
 
 The benchmark data in this directory (datasets/) — questions, answers, and
 datasheet references — is licensed under the Creative Commons Attribution 4.0
@@ -14,7 +14,7 @@ Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
 Summary:         https://creativecommons.org/licenses/by/4.0/
 
 Suggested attribution:
-  "speccite DatasheetQA benchmark, by <YOUR NAME>, CC BY 4.0"
+  "speccite DatasheetQA benchmark, by Ankit Raj, CC BY 4.0"
 
 Note: this license covers only the speccite-authored data. It grants no rights
 to the vendor datasheets the data refers to; those remain the property of
