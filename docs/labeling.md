@@ -17,7 +17,7 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `bound` | `min` / `typ` / `max` for the datasheet column the value came from. Use `none` for unbounded values and for `NOT_FOUND`. **[checked]** |
 | `tolerance` | How close a system answer must be. Use `exact` for printed limits, which must match to the printed digits. Use a relative tolerance like `2%` only for values read off a graph or derived by arithmetic. **[checked: `exact` or `N%`]** |
 | `conditions` | The test-condition string, copied literally from the datasheet row, e.g. `I_O = 800 mA, T_J = 25 C`. Quote the field (the CSV needs it because of the commas). |
-| `page` | The page number of the PDF as printed in its footer. Required for answerable rows. **[checked: positive integer]** |
+| `page` | The physical page index in the PDF file, 1-based: what the PDF reader's page box shows, **not** the printed footer number. See "Page convention". Required for answerable rows. **[checked: positive integer]** |
 | `table` | The table title as printed. |
 | `row_label` | The parameter name exactly as printed in the table (spelling and capitalisation). |
 | `category` | `lookup` / `bound` / `conditional` / `variant_trap` / `multipage_table` / `unanswerable`. See below. **[checked]** |
@@ -130,6 +130,14 @@ Distributor listings flatten these parts into one generic "1117 regulator"
 entry and drop the test conditions. **A distributor page is never an
 acceptable source for a labeled row.** Use only the vendor's datasheet PDF,
 recorded with its revision in `docs/sources.md`.
+
+## Page convention
+
+`page` is the physical page index in the PDF file, 1-based from the first page
+of the file: what the PDF reader's page box shows. It is **not** the printed
+footer number. ST datasheets print footers like "6/28" that do not match the
+file index because of cover and front matter. Parsers report the physical
+index, so labels must use it too.
 
 ## Page numbers depend on the revision
 
