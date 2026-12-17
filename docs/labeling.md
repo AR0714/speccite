@@ -12,8 +12,8 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `part_orderable` | The exact orderable part number the question is about, e.g. `LD1117V33`. Required, because conditions differ between variants of one family. **[checked: non-empty]** |
 | `vendor` | Manufacturer as named on the datasheet, e.g. `STMicroelectronics`. |
 | `question` | Natural question naming `part_orderable`. Put any condition the asker would know in the question. **[checked: non-empty]** |
-| `answer_value` | The number exactly as printed, without the unit. For unanswerable questions, write `NOT_FOUND`. **[checked: non-empty]** |
-| `unit` | Unit as printed (`V`, `mA`, `uA`, `dB`). Leave empty for `NOT_FOUND`. |
+| `answer_value` | A bare decimal number exactly as printed, or `NOT_FOUND`. See "answer_value format". **[checked]** |
+| `unit` | One value from the controlled vocabulary, or `NONE`. See "Units". **[checked]** |
 | `bound` | `min` / `typ` / `max` for the datasheet column the value came from. Use `none` for unbounded values and for `NOT_FOUND`. **[checked]** |
 | `tolerance` | How close a system answer must be. Use `exact` for printed limits, which must match to the printed digits. Use a relative tolerance like `2%` only for values read off a graph or derived by arithmetic. **[checked: `exact` or `N%`]** |
 | `conditions` | The test-condition string, copied literally from the datasheet row, e.g. `I_O = 800 mA, T_J = 25 C`. Quote the field (the CSV needs it because of the commas). |
@@ -21,7 +21,7 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `table` | The table title as printed. |
 | `row_label` | The parameter name exactly as printed in the table (spelling and capitalisation). |
 | `category` | `lookup` / `bound` / `conditional` / `variant_trap` / `multipage_table` / `unanswerable`. See below. **[checked]** |
-| `trap_of` | The orderable part number of the look-alike part this question is a trap for. Leave empty if the row is not a trap. See "Variant traps". **[checked]** |
+| `trap_of` | The orderable part number (grade or voltage variant) of the look-alike part this question is a trap for, never a bare family name. Leave empty if the row is not a trap. See "Variant traps". **[checked]** |
 | `datasheet_rev` | The revision, as recorded in `docs/sources.md`. `REV_TBD` is allowed only on example rows. **[checked]** |
 | `labeled_on` | The date you labeled the row, `YYYY-MM-DD`. **[checked]** |
 | `checked_on` | Leave empty. Filled in only by the second-pass reviewer, `YYYY-MM-DD`. **[checked if present]** |
@@ -29,12 +29,57 @@ after every labeling session. It enforces every rule marked **[checked]**.
 
 ## Unanswerable rows (checked in both directions)
 
-- `category = unanswerable` ⇒ `answer_value = NOT_FOUND` **and** `bound = none`.
+- `category = unanswerable` ⇒ `answer_value = NOT_FOUND` **and** `bound = none` **and** `unit = NONE`.
 - `answer_value = NOT_FOUND` ⇒ `category = unanswerable`.
 
 Only write `NOT_FOUND` after reading the whole datasheet, including graphs and
 footnotes. "Not found" means the datasheet doesn't specify the value. It does
 not mean you couldn't find it quickly.
+
+## answer_value format [checked]
+
+The number goes in `answer_value` and the unit goes in `unit`. They are never
+combined.
+
+- `answer_value` is either the literal `NOT_FOUND` or a bare decimal number.
+- Bare decimal means: digits, optionally a `.` and more digits, optionally a
+  leading `-`. Examples: `1.2`, `5`, `-40`, `0.05`.
+- Never write a unit (`1.2V`, `5 mA`), a thousands separator (`1,000`, `1 000`),
+  a decimal comma (`1,2`), a leading `+`, a bare leading point (`.5`; write
+  `0.5`) or scientific notation (`1e-3`). If the datasheet prints `1 kΩ`, write
+  `1` with unit `kohm`.
+
+## Units [checked]
+
+`unit` must be exactly one of these strings (case-sensitive):
+
+| quantity | allowed values |
+|----------|----------------|
+| voltage | `V` `mV` `uV` |
+| current | `A` `mA` `uA` |
+| resistance | `ohm` `mohm` `kohm` |
+| power | `W` `mW` |
+| ratio | `dB` `%` `ppm/C` |
+| frequency | `Hz` `kHz` `MHz` |
+| temperature | `C` |
+| capacitance | `pF` `nF` `uF` |
+| time | `s` `ms` `us` `ns` |
+| rates and coefficients | `V/ms` `mA/V` `C/W` |
+| no unit | `NONE`: the answer is dimensionless, or `NOT_FOUND` |
+
+- Micro is always ASCII `u` (`uA`, `uF`, `us`). Never use the micro sign (µ,
+  U+00B5) or the Greek letter mu (μ, U+03BC). The validator rejects any
+  non-ASCII character in `unit` and names it with its codepoint.
+- Ohm is spelled out (`ohm`, `mohm`, `kohm`). Never use the omega symbol.
+- `C` means degrees Celsius. Never write the degree sign.
+- Use `NONE`, not an empty cell, when there is no unit.
+- Keep the printed number and its printed prefix (`500 mA` stays `500` `mA`;
+  don't convert it to `0.5` `A`). If the datasheet prints a unit that isn't
+  listed, extend the vocabulary in `validate_csv.py` and this table in the same
+  commit instead of converting the value.
+
+Prose elsewhere in the repo may use µ or Ω; only the `unit` column is
+constrained.
 
 ## Categories
 
@@ -60,9 +105,10 @@ Rules **[checked]**:
 - `trap_of` must not equal `part_orderable`.
 - `category = variant_trap` ⇒ `trap_of` is filled in.
 - `trap_of` filled in ⇒ `category` is `unanswerable` or `variant_trap`.
-
-Use an orderable part number in `trap_of` (e.g. `LM1117I-3.3`), not just a family
-name, when the look-alike's grades or variants have different tables.
+- `trap_of` must name an orderable part number, e.g. `LM1117I-3.3`: it must
+  contain at least one digit and must not be a bare family name. The validator
+  rejects the family names `LM1117` and `LD1117` in this column, because their
+  grades and voltage variants have separate specification tables.
 
 ### Confusable parts: leads to verify, not facts
 

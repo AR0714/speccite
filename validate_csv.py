@@ -7,6 +7,7 @@ Rules are documented in docs/labeling.md.
 import csv
 import re
 import sys
+import unicodedata
 from datetime import date
 
 HEADER = [
@@ -22,6 +23,29 @@ CATEGORIES = {
 NOT_FOUND = "NOT_FOUND"
 REV_PLACEHOLDER = "REV_TBD"
 TOLERANCE_PCT = re.compile(r"^\d+(\.\d+)?%$")  # e.g. 2%  0.5%
+# Bare decimal: optional minus, digits, optional "." + digits. No unit, no
+# thousands separator, no exponent.
+DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
+
+# Controlled vocabulary for the unit column. Case-sensitive, ASCII only:
+# micro is "u", ohm is spelled out.
+UNITS = {
+    "V", "mV", "uV", "A", "mA", "uA", "ohm", "mohm", "kohm", "W", "mW", "dB",
+    "Hz", "kHz", "MHz", "C", "pF", "nF", "uF", "%", "s", "ms", "us", "ns",
+    "V/ms", "mA/V", "C/W", "ppm/C",
+}
+UNIT_NONE = "NONE"  # dimensionless answers and NOT_FOUND
+NON_ASCII_HINTS = {
+    "\u00b5": "write micro as ASCII 'u'",  # micro sign
+    "\u03bc": "write micro as ASCII 'u'",  # Greek small letter mu
+    "\u03a9": "spell it 'ohm'",            # Greek capital omega
+    "\u2126": "spell it 'ohm'",            # ohm sign
+    "\u00b0": "write degrees Celsius as 'C'",
+}
+
+# Family names that are too vague for trap_of: the look-alike's grades and
+# voltage variants have separate specification tables.
+TRAP_OF_FAMILY_NAMES = {"LM1117", "LD1117"}
 
 
 def is_iso_date(s):
@@ -60,6 +84,25 @@ def check_row(row):
     if answer == NOT_FOUND and not unanswerable:
         yield f"answer_value NOT_FOUND but category is {category!r}, expected unanswerable"
 
+    # answer_value format: NOT_FOUND or a bare decimal number.
+    if answer and answer != NOT_FOUND and not DECIMAL.match(answer):
+        yield (f"answer_value {answer!r} is not a bare decimal number "
+               "(no unit, no thousands separator, '.' as decimal point)")
+
+    # unit: controlled vocabulary, checked on the raw cell (no stripping).
+    unit = row.get("unit") or ""
+    bad_chars = [ch for ch in unit if ord(ch) > 127]
+    for ch in dict.fromkeys(bad_chars):
+        hint = NON_ASCII_HINTS.get(ch, "units must be plain ASCII")
+        name = unicodedata.name(ch, "unnamed character")
+        yield (f"unit {unit!a} contains non-ASCII character {name} "
+               f"(U+{ord(ch):04X}); {hint}")
+    if not bad_chars and unit != UNIT_NONE and unit not in UNITS:
+        yield (f"unit {unit!r} is not in the allowed set (case-sensitive); "
+               f"use one of {sorted(UNITS)} or {UNIT_NONE}")
+    if unanswerable and unit != UNIT_NONE:
+        yield f"category unanswerable but unit is {unit!r}, expected {UNIT_NONE}"
+
     # Trap rules (see "Variant traps" in docs/labeling.md).
     trap_of = v["trap_of"]
     if trap_of and trap_of == v["part_orderable"]:
@@ -69,6 +112,12 @@ def check_row(row):
     if trap_of and category not in TRAP_CATEGORIES:
         yield (f"trap_of is set but category is {category!r}, "
                f"expected one of {sorted(TRAP_CATEGORIES)}")
+    if trap_of and trap_of.upper() in TRAP_OF_FAMILY_NAMES:
+        yield (f"trap_of {trap_of!r} is a family name; name the grade or "
+               "voltage variant instead, e.g. LM1117I-3.3")
+    elif trap_of and not any(ch.isdigit() for ch in trap_of):
+        yield (f"trap_of {trap_of!r} contains no digit; name an orderable "
+               "part number, e.g. LM1117I-3.3")
 
     tol = v["tolerance"]
     if tol != "exact" and not TOLERANCE_PCT.match(tol):
@@ -112,6 +161,8 @@ def main():
     if len(sys.argv) != 2:
         print(__doc__)
         sys.exit(2)
+    # Messages may quote non-ASCII characters; never crash on a legacy console.
+    sys.stdout.reconfigure(errors="backslashreplace")
     problems = validate(sys.argv[1])
     for p in problems:
         print(p)
