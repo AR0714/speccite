@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT))
 import validate_csv as V  # noqa: E402  - same constants and rules as the validator
 
 HINTS = {
+    "vendor": " [" + " | ".join(sorted(V.VENDORS)) + "]",
+    "trap_of": " [vendor:part, e.g. " + V.TRAP_OF_EXAMPLE + "]",
     "answer_value": " [bare number or NOT_FOUND]",
     "unit": " [" + " ".join(sorted(V.UNITS)) + " NONE]",
     "bound": " [min typ max none]",
@@ -28,7 +30,7 @@ HINTS = {
 
 def check(name, val, row):
     """Return an error for this field, given the fields entered so far."""
-    nf, cat = row.get("answer_value") == V.NOT_FOUND, row.get("category")
+    nf = row.get("answer_value") == V.NOT_FOUND
     if name == "answer_value" and val != V.NOT_FOUND and not V.DECIMAL.match(val):
         return "must be NOT_FOUND or a bare decimal number (no unit, no 1,000, '.' decimal)"
     if name == "unit":
@@ -51,13 +53,10 @@ def check(name, val, row):
         return "not an allowed category"
     if name == "category" and nf != (val == "unanswerable"):
         return "NOT_FOUND <=> unanswerable; if an earlier field is wrong, Ctrl+C and redo"
+    if name == "vendor" and val not in V.VENDORS:
+        return "not an allowed vendor spelling (case-sensitive)"
     if name == "trap_of":
-        if val == row["part_orderable"]:
-            return "must name the look-alike part, not part_orderable itself"
-        if cat not in V.TRAP_CATEGORIES:
-            return "only unanswerable or variant_trap rows can have trap_of"
-        if val.upper() in V.TRAP_OF_FAMILY_NAMES or not re.search(r"\d", val):
-            return "name the grade or voltage variant, e.g. LM1117I-3.3"
+        return next(V.trap_of_problems(val, row), None)
     if name == "datasheet_rev" and val == V.REV_PLACEHOLDER:
         return "REV_TBD is only for example rows; use the revision in docs/sources.md"
 

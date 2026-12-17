@@ -47,6 +47,34 @@ NON_ASCII_HINTS = {
 # voltage variants have separate specification tables.
 TRAP_OF_FAMILY_NAMES = {"LM1117", "LD1117"}
 
+# Allowed vendor spellings, shared by the vendor column and the vendor prefix of
+# trap_of. Same spelling as docs/sources.md. Add a vendor here before using it.
+VENDORS = {"Texas Instruments", "STMicroelectronics", "onsemi", "Microchip"}
+TRAP_OF_EXAMPLE = "Texas Instruments:LM1117I-3.3"
+
+
+def trap_of_problems(trap_of, row):
+    """Yield problems with a non-empty trap_of written as vendor:part."""
+    vendor, sep, part = trap_of.partition(":")
+    vendor, part = vendor.strip(), part.strip()
+    if row.get("category") not in TRAP_CATEGORIES:
+        yield (f"trap_of is set but category is {row.get('category')!r}, "
+               f"expected one of {sorted(TRAP_CATEGORIES)}")
+    if not sep or not vendor or not part:
+        yield f"trap_of {trap_of!r} must be written as vendor:part, e.g. {TRAP_OF_EXAMPLE}"
+        return
+    if vendor not in VENDORS:
+        yield (f"trap_of vendor {vendor!r} must be spelled as in the vendor column: "
+               f"one of {sorted(VENDORS)}")
+    if (vendor, part) == (row.get("vendor"), row.get("part_orderable")):
+        yield f"trap_of {trap_of!r} names this row's own part; it must name the look-alike"
+    if part.upper() in TRAP_OF_FAMILY_NAMES:
+        yield (f"trap_of part {part!r} is a family name; name the grade or "
+               f"voltage variant instead, e.g. {TRAP_OF_EXAMPLE}")
+    elif not any(ch.isdigit() for ch in part):
+        yield (f"trap_of part {part!r} contains no digit; name an orderable "
+               f"part number, e.g. {TRAP_OF_EXAMPLE}")
+
 
 def is_iso_date(s):
     try:
@@ -105,19 +133,13 @@ def check_row(row):
 
     # Trap rules (see "Variant traps" in docs/labeling.md).
     trap_of = v["trap_of"]
-    if trap_of and trap_of == v["part_orderable"]:
-        yield f"trap_of {trap_of!r} equals part_orderable; it must name the look-alike part"
     if category == "variant_trap" and not trap_of:
         yield "category variant_trap but trap_of is empty"
-    if trap_of and category not in TRAP_CATEGORIES:
-        yield (f"trap_of is set but category is {category!r}, "
-               f"expected one of {sorted(TRAP_CATEGORIES)}")
-    if trap_of and trap_of.upper() in TRAP_OF_FAMILY_NAMES:
-        yield (f"trap_of {trap_of!r} is a family name; name the grade or "
-               "voltage variant instead, e.g. LM1117I-3.3")
-    elif trap_of and not any(ch.isdigit() for ch in trap_of):
-        yield (f"trap_of {trap_of!r} contains no digit; name an orderable "
-               "part number, e.g. LM1117I-3.3")
+    if trap_of:
+        yield from trap_of_problems(trap_of, v)
+
+    if v["vendor"] not in VENDORS:
+        yield f"vendor {v['vendor']!r} is not one of {sorted(VENDORS)}"
 
     tol = v["tolerance"]
     if tol != "exact" and not TOLERANCE_PCT.match(tol):

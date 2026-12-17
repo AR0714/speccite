@@ -10,7 +10,7 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `id` | Unique across the file, e.g. `q0042`. Never reuse a deleted id. **[checked]** |
 | `part_family` | The family name, e.g. `LD1117`. |
 | `part_orderable` | The exact orderable part number the question is about, e.g. `LD1117V33`. Required, because conditions differ between variants of one family. **[checked: non-empty]** |
-| `vendor` | Manufacturer as named on the datasheet, e.g. `STMicroelectronics`. |
+| `vendor` | Exactly one of `Texas Instruments`, `STMicroelectronics`, `onsemi`, `Microchip` (the spellings in `docs/sources.md`). To add a vendor, extend `VENDORS` in `validate_csv.py` in the same commit. **[checked]** |
 | `question` | Natural question naming `part_orderable`. Put any condition the asker would know in the question. **[checked: non-empty]** |
 | `answer_value` | A bare decimal number exactly as printed, or `NOT_FOUND`. See "answer_value format". **[checked]** |
 | `unit` | One value from the controlled vocabulary, or `NONE`. See "Units". **[checked]** |
@@ -21,7 +21,7 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `table` | The table title as printed. |
 | `row_label` | The parameter name exactly as printed in the table (spelling and capitalisation). |
 | `category` | `lookup` / `bound` / `conditional` / `variant_trap` / `multipage_table` / `unanswerable`. See below. **[checked]** |
-| `trap_of` | The orderable part number (grade or voltage variant) of the look-alike part this question is a trap for, never a bare family name. Leave empty if the row is not a trap. See "Variant traps". **[checked]** |
+| `trap_of` | `vendor:part` for the look-alike part this question is a trap for, e.g. `Texas Instruments:LM1117I-3.3`: an orderable part number (grade or voltage variant), never a bare family name. Leave empty if the row is not a trap. See "Variant traps". **[checked]** |
 | `datasheet_rev` | The revision, as recorded in `docs/sources.md`. `REV_TBD` is allowed only on example rows. **[checked]** |
 | `labeled_on` | The date you labeled the row, `YYYY-MM-DD`. **[checked]** |
 | `checked_on` | Leave empty. Filled in only by the second-pass reviewer, `YYYY-MM-DD`. **[checked if present]** |
@@ -102,18 +102,21 @@ part gives a convincing wrong answer. Record the look-alike in `trap_of`.
 
 Rules **[checked]**:
 
-- `trap_of` must not equal `part_orderable`.
+- `trap_of` is written as `vendor:part`, e.g.
+  `Texas Instruments:LM1117I-3.3` or `STMicroelectronics:LD1117V33`. Part names
+  are not unique across manufacturers — onsemi also sells parts named LM1117
+  and LM1117I, and Unisonic Technologies sells a part named LD1117 — so the
+  vendor prefix is required. Use the same vendor spelling as the `vendor`
+  column: the prefix must be one of the allowed `vendor` values.
+- `trap_of` must not name this row's own part (same vendor **and** same
+  `part_orderable`). The same part name from a different vendor is allowed,
+  because that is exactly the cross-vendor trap.
 - `category = variant_trap` ⇒ `trap_of` is filled in.
 - `trap_of` filled in ⇒ `category` is `unanswerable` or `variant_trap`.
-- `trap_of` must name an orderable part number, e.g. `LM1117I-3.3`: it must
-  contain at least one digit and must not be a bare family name. The validator
-  rejects the family names `LM1117` and `LD1117` in this column, because their
-  grades and voltage variants have separate specification tables.
-- `trap_of` is written as `vendor:part`, e.g. `TI:LM1117I-3.3` or
-  `ST:LD1117V33`. Part names are not unique across manufacturers — onsemi also
-  sells parts named LM1117 and LM1117I, and Unisonic Technologies sells a part
-  named LD1117 — so the vendor prefix is required. Use the same vendor spelling
-  as the `vendor` column.
+- The part after the colon must be an orderable part number: it must contain
+  at least one digit and must not be a bare family name. The validator rejects
+  the family names `LM1117` and `LD1117` there, because their grades and
+  voltage variants have separate specification tables.
 
 ### Confusable parts: leads to verify, not facts
 
