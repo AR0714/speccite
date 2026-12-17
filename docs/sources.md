@@ -28,6 +28,8 @@ Notes on the table:
   `docs/labeling.md`).
 - TI URLs are TI's canonical `symlink` addresses, which `ti.com/lit/gpn/<PART>`
   redirects to (tracking parameters removed).
+- `vendor` must use the `VENDORS` spellings in `validate_csv.py`; a new vendor
+  goes in that list first.
 
 ## Not yet downloaded
 
