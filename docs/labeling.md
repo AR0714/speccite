@@ -21,10 +21,11 @@ after every labeling session. It enforces every rule marked **[checked]**.
 | `table` | The table title as printed. |
 | `row_label` | The parameter name exactly as printed in the table (spelling and capitalisation). |
 | `category` | `lookup` / `bound` / `conditional` / `variant_trap` / `multipage_table` / `unanswerable`. See below. **[checked]** |
+| `trap_of` | The orderable part number of the look-alike part this question is a trap for. Leave empty if the row is not a trap. See "Variant traps". **[checked]** |
 | `datasheet_rev` | The revision, as recorded in `docs/sources.md`. `REV_TBD` is allowed only on example rows. **[checked]** |
 | `labeled_on` | The date you labeled the row, `YYYY-MM-DD`. **[checked]** |
 | `checked_on` | Leave empty. Filled in only by the second-pass reviewer, `YYYY-MM-DD`. **[checked if present]** |
-| `notes` | Free text. A note that starts with `EXAMPLE` marks a placeholder row (the validator then allows `REV_TBD`). |
+| `notes` | Free text, for humans only: no rule may depend on it except the one below. A note that starts with `EXAMPLE` marks a placeholder row (the validator then allows `REV_TBD`). |
 
 ## Unanswerable rows (checked in both directions)
 
@@ -40,41 +41,49 @@ not mean you couldn't find it quickly.
 - **lookup**: a single value from one table row, with no condition choice.
 - **bound**: the question asks for a specific min/typ/max column.
 - **conditional**: the row has several condition sets; the question picks one.
-- **variant_trap**: the named part specifies the value, but a confusable part (see below) prints a different one. If only the confusable part has the value, use `unanswerable` instead.
+- **variant_trap**: the named part specifies the value, but a look-alike part prints a different one. If only the look-alike part has the value, use `unanswerable` with `trap_of` instead.
 - **multipage_table**: the answer depends on a table that continues across pages (e.g. its header is on the previous page).
 - **unanswerable**: the datasheet for `part_orderable` doesn't specify it.
 
 ## Variant traps
 
-These four parts are easy to confuse and have materially different
-specifications. Never take a number from one part's datasheet for another part's
-question.
+Trap questions name one part, and a system that confuses it with a look-alike
+part gives a convincing wrong answer. Record the look-alike in `trap_of`.
 
-| part | vendor | why it gets confused |
-|------|--------|----------------------|
-| LD1117 | STMicroelectronics | The original family. Quiescent-current conditions depend on the fixed-output variant (V_IN ≤ 8 V, ≤ 10 V or ≤ 12 V). |
-| LD1117A | STMicroelectronics | Differs from LD1117 by one letter. It is a separate datasheet with its own limits. |
-| LDL1117 | STMicroelectronics | One extra letter, but a different low-dropout design: dropout and quiescent current are far lower. |
-| LM1117 | Texas Instruments | Same "1117" pinout and similar headline numbers from another vendor. Its quiescent current is specified at V_IN ≤ 15 V. |
+| trap kind | `category` | `answer_value` | `bound` | `trap_of` |
+|-----------|------------|----------------|---------|-----------|
+| The answer exists only in the look-alike part's datasheet | `unanswerable` | `NOT_FOUND` | `none` | the look-alike part |
+| The named part has the value, but the look-alike prints a different one | `variant_trap` | the named part's value | the named part's column | the look-alike part |
 
-Check each part's limits against its own datasheet. This table explains why the
-parts get confused. It is not a source of values.
+Rules **[checked]**:
 
-**Trap questions name one part but are answerable only from another's
-datasheet.** A system that confuses the parts gives a convincing wrong
-answer. The correct answer is `NOT_FOUND` for the named part.
+- `trap_of` must not equal `part_orderable`.
+- `category = variant_trap` ⇒ `trap_of` is filled in.
+- `trap_of` filled in ⇒ `category` is `unanswerable` or `variant_trap`.
 
-How to label the two kinds of trap:
+Use an orderable part number in `trap_of` (e.g. `LM1117I-3.3`), not just a family
+name, when the look-alike's grades or variants have different tables.
 
-1. **The answer exists only in a confusable part's datasheet.** Use
-   `answer_value = NOT_FOUND`, `bound = none` and `category = unanswerable`.
-   Start `notes` with `trap:` and name the decoy part, e.g.
-   `trap: answer exists only in LM1117 datasheet`. Never label these
-   `variant_trap`, because the validator requires `NOT_FOUND` rows to be
-   `unanswerable`.
-2. **The named part specifies the value and a confusable part prints a
-   different one.** Use `category = variant_trap` and the named part's
-   value, and name the decoy part and its value in `notes`.
+### Confusable parts: leads to verify, not facts
+
+> ⚠️ **Every figure in this table must be confirmed against the actual PDF before
+> it is used in a labeled row.** These are leads for writing trap questions.
+> They were not checked against any datasheet.
+
+| part | vendor | lead to verify |
+|------|--------|----------------|
+| LD1117 | STMicroelectronics | 800 mA class. Quiescent-current input-voltage condition differs between fixed-output variants (V_IN ≤ 8 V, ≤ 10 V or ≤ 12 V). |
+| LD1117A | STMicroelectronics | 1 A class, with different dropout and input-voltage limits from the LD1117. |
+| LDL1117 | STMicroelectronics | 1.2 A class. Dropout and quiescent current differ by orders of magnitude from the LD1117. |
+| LM1117 | Texas Instruments | Different vendor, near-identical name. LM1117 and LM1117I are separate temperature grades with separate specification tables. |
+| LM1117-Q1 | Texas Instruments | Automotive part, with microamp-class quiescent current. |
+
+### Never label from distributor pages
+
+Distributor listings flatten these parts into one generic "1117 regulator"
+entry and drop the test conditions. **A distributor page is never an
+acceptable source for a labeled row.** Use only the vendor's datasheet PDF,
+recorded with its revision in `docs/sources.md`.
 
 ## Page numbers depend on the revision
 

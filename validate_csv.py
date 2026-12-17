@@ -12,8 +12,9 @@ from datetime import date
 HEADER = [
     "id", "part_family", "part_orderable", "vendor", "question", "answer_value",
     "unit", "bound", "tolerance", "conditions", "page", "table", "row_label",
-    "category", "datasheet_rev", "labeled_on", "checked_on", "notes",
+    "category", "trap_of", "datasheet_rev", "labeled_on", "checked_on", "notes",
 ]
+TRAP_CATEGORIES = {"unanswerable", "variant_trap"}
 BOUNDS = {"min", "typ", "max", "none"}
 CATEGORIES = {
     "lookup", "bound", "conditional", "variant_trap", "multipage_table", "unanswerable",
@@ -58,6 +59,16 @@ def check_row(row):
         yield f"category unanswerable but bound is {bound!r}, expected none"
     if answer == NOT_FOUND and not unanswerable:
         yield f"answer_value NOT_FOUND but category is {category!r}, expected unanswerable"
+
+    # Trap rules (see "Variant traps" in docs/labeling.md).
+    trap_of = v["trap_of"]
+    if trap_of and trap_of == v["part_orderable"]:
+        yield f"trap_of {trap_of!r} equals part_orderable; it must name the look-alike part"
+    if category == "variant_trap" and not trap_of:
+        yield "category variant_trap but trap_of is empty"
+    if trap_of and category not in TRAP_CATEGORIES:
+        yield (f"trap_of is set but category is {category!r}, "
+               f"expected one of {sorted(TRAP_CATEGORIES)}")
 
     tol = v["tolerance"]
     if tol != "exact" and not TOLERANCE_PCT.match(tol):

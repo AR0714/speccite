@@ -10,19 +10,27 @@
 Getting a number that looks right is easy. Getting the right number for the right
 part under the right condition is hard.
 
-Worked example: *"What is the typical quiescent current of the LD1117V33?"*
+Worked example: quiescent current of two "1117" regulators from different vendors.
 
-| | answer | condition | source |
-|---|---|---|---|
-| ✅ correct | 5 mA typ (10 mA max) | V_IN ≤ 12 V | ST LD1117 datasheet |
-| ❌ plausible but wrong | 5 mA typ (10 mA max) | V_IN ≤ 15 V | TI **LM1117** datasheet |
+> ⚠️ **Every number in this section is pending verification against the PDFs.**
 
-The numbers are identical. Only the condition gives away that the answer came
-from a different vendor's part. A scorer that checks only the value would mark
-the wrong answer correct. Our own week-0 seed file made exactly this mistake,
-and that is why every row records `part_orderable`, `conditions`, `page`,
-`row_label` and `datasheet_rev`. See [docs/labeling.md](docs/labeling.md) for
-the confusable "1117" parts.
+| part | quiescent current | input-voltage condition |
+|------|-------------------|-------------------------|
+| ST LD1117 (fixed-output variants) | 5 mA typ / 10 mA max | V_IN ≤ 8 V, ≤ 10 V or ≤ 12 V, depending on the variant |
+| TI LM1117I-3.3 | 5 mA typ / 15 mA max | V_IN ≤ 15 V |
+| TI LM1117-2.85 | 5 mA typ / 10 mA max | V_IN ≤ 10 V |
+
+The typical value coincides, but the maximum and the condition do not. An
+answer pulled from the wrong part, or the wrong variant of the right part,
+quotes the right typical value and looks correct. Only the maximum or the
+condition gives it away.
+
+Three datasheet values written from memory during this project's own setup
+each turned out to have a wrong variant or condition. That is the failure mode
+this benchmark exists to measure, and it is why every row records
+`part_orderable`, `conditions`, `trap_of`, `page`, `row_label` and
+`datasheet_rev`. See [docs/labeling.md](docs/labeling.md) for the confusable
+"1117" parts.
 
 ## Layout
 
