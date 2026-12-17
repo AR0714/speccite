@@ -1,69 +1,111 @@
 """Validate a speccite dataset CSV. Standard library only.
 
 Usage: python validate_csv.py datasets/v0_seed.csv
-Exits 1 if any problem is found.
+Prints one line per problem as "row <id>: <what's wrong>" and exits 1 if any.
+Rules are documented in docs/labeling.md.
 """
 import csv
+import re
 import sys
+from datetime import date
 
 HEADER = [
-    "id", "part", "vendor", "question", "answer_value", "unit", "bound",
-    "conditions", "page", "table", "row_label", "category", "datasheet_rev", "notes",
+    "id", "part_family", "part_orderable", "vendor", "question", "answer_value",
+    "unit", "bound", "tolerance", "conditions", "page", "table", "row_label",
+    "category", "datasheet_rev", "labeled_on", "checked_on", "notes",
 ]
 BOUNDS = {"min", "typ", "max", "none"}
 CATEGORIES = {
     "lookup", "bound", "conditional", "variant_trap", "multipage_table", "unanswerable",
 }
 NOT_FOUND = "NOT_FOUND"
+REV_PLACEHOLDER = "REV_TBD"
+TOLERANCE_PCT = re.compile(r"^\d+(\.\d+)?%$")  # e.g. 2%  0.5%
+
+
+def is_iso_date(s):
+    try:
+        date.fromisoformat(s)
+        return len(s) == 10  # YYYY-MM-DD only
+    except ValueError:
+        return False
+
+
+def check_row(row):
+    """Yield one message per problem in this row."""
+    v = {k: (row.get(k) or "").strip() for k in HEADER}
+    answer, category, bound = v["answer_value"], v["category"], v["bound"]
+    unanswerable = category == "unanswerable"
+    is_example = v["notes"].upper().startswith("EXAMPLE")
+
+    if None in row:
+        yield "too many columns (unquoted comma?)"
+    if not v["question"]:
+        yield "empty question"
+    if not answer:
+        yield "empty answer_value (use NOT_FOUND for unanswerable)"
+    if not v["part_orderable"]:
+        yield "empty part_orderable"
+    if bound not in BOUNDS:
+        yield f"bad bound {bound!r}, expected one of {sorted(BOUNDS)}"
+    if category not in CATEGORIES:
+        yield f"bad category {category!r}, expected one of {sorted(CATEGORIES)}"
+
+    # Both directions of the unanswerable rule.
+    if unanswerable and answer != NOT_FOUND:
+        yield f"category unanswerable but answer_value is {answer!r}, expected NOT_FOUND"
+    if unanswerable and bound != "none":
+        yield f"category unanswerable but bound is {bound!r}, expected none"
+    if answer == NOT_FOUND and not unanswerable:
+        yield f"answer_value NOT_FOUND but category is {category!r}, expected unanswerable"
+
+    tol = v["tolerance"]
+    if tol != "exact" and not TOLERANCE_PCT.match(tol):
+        yield f"bad tolerance {tol!r}, expected 'exact' or a percentage like '2%'"
+
+    if not unanswerable and not (v["page"].isdigit() and int(v["page"]) > 0):
+        yield f"page {v['page']!r} is not a positive integer"
+
+    if v["datasheet_rev"] in ("", REV_PLACEHOLDER) and not is_example:
+        yield f"datasheet_rev is {v['datasheet_rev'] or 'empty'!r} on a non-example row"
+
+    if not is_iso_date(v["labeled_on"]):
+        yield f"labeled_on {v['labeled_on']!r} is not an ISO date (YYYY-MM-DD)"
+    if v["checked_on"] and not is_iso_date(v["checked_on"]):
+        yield f"checked_on {v['checked_on']!r} is not an ISO date (YYYY-MM-DD)"
 
 
 def validate(path):
-    errors = []
+    problems = []
     with open(path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames != HEADER:
-            return [f"header mismatch:\n  got      {reader.fieldnames}\n  expected {HEADER}"]
-        seen_ids = set()
+            return [
+                f"row header: header mismatch\n  got      {reader.fieldnames}\n"
+                f"  expected {HEADER}"
+            ]
+        seen = set()
         for lineno, row in enumerate(reader, start=2):
-            def err(msg):
-                errors.append(f"line {lineno} (id={row.get('id') or '?'}): {msg}")
-
-            if None in row:
-                err("too many columns (unquoted comma?)")
-            rid = (row["id"] or "").strip()
+            rid = (row.get("id") or "").strip()
+            label = rid or f"<no id, line {lineno}>"
             if not rid:
-                err("empty id")
-            elif rid in seen_ids:
-                err("duplicate id")
-            seen_ids.add(rid)
-
-            if not (row["question"] or "").strip():
-                err("empty question")
-            answer = (row["answer_value"] or "").strip()
-            if not answer:
-                err("empty answer_value (use NOT_FOUND for unanswerable)")
-            if row["bound"] not in BOUNDS:
-                err(f"bad bound {row['bound']!r}, expected one of {sorted(BOUNDS)}")
-            if row["category"] not in CATEGORIES:
-                err(f"bad category {row['category']!r}, expected one of {sorted(CATEGORIES)}")
-
-            unanswerable = row["category"] == "unanswerable"
-            if unanswerable and answer != NOT_FOUND:
-                err("unanswerable row must have answer_value NOT_FOUND")
-            if answer == NOT_FOUND and not unanswerable:
-                err("answer_value NOT_FOUND but category is not unanswerable")
-    return errors
+                problems.append(f"row {label}: empty id")
+            elif rid in seen:
+                problems.append(f"row {label}: duplicate id (line {lineno})")
+            seen.add(rid)
+            problems.extend(f"row {label}: {msg}" for msg in check_row(row))
+    return problems
 
 
 def main():
     if len(sys.argv) != 2:
         print(__doc__)
         sys.exit(2)
-    errors = validate(sys.argv[1])
-    for e in errors:
-        print(e)
-    print(f"{'FAIL' if errors else 'OK'}: {len(errors)} problem(s) in {sys.argv[1]}")
-    sys.exit(1 if errors else 0)
+    problems = validate(sys.argv[1])
+    for p in problems:
+        print(p)
+    print(f"{'FAIL' if problems else 'OK'}: {len(problems)} problem(s) in {sys.argv[1]}")
+    sys.exit(1 if problems else 0)
 
 
 if __name__ == "__main__":
