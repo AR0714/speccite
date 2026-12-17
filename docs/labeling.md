@@ -109,6 +109,11 @@ Rules **[checked]**:
   contain at least one digit and must not be a bare family name. The validator
   rejects the family names `LM1117` and `LD1117` in this column, because their
   grades and voltage variants have separate specification tables.
+- `trap_of` is written as `vendor:part`, e.g. `TI:LM1117I-3.3` or
+  `ST:LD1117V33`. Part names are not unique across manufacturers — onsemi also
+  sells parts named LM1117 and LM1117I, and Unisonic Technologies sells a part
+  named LD1117 — so the vendor prefix is required. Use the same vendor spelling
+  as the `vendor` column.
 
 ### Confusable parts: leads to verify, not facts
 
