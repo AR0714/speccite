@@ -40,7 +40,7 @@ not mean you couldn't find it quickly.
 - **lookup**: a single value from one table row, with no condition choice.
 - **bound**: the question asks for a specific min/typ/max column.
 - **conditional**: the row has several condition sets; the question picks one.
-- **variant_trap**: the question names one part, and a confusable part (see below) is the trap.
+- **variant_trap**: the named part specifies the value, but a confusable part (see below) prints a different one. If only the confusable part has the value, use `unanswerable` instead.
 - **multipage_table**: the answer depends on a table that continues across pages (e.g. its header is on the previous page).
 - **unanswerable**: the datasheet for `part_orderable` doesn't specify it.
 
@@ -64,12 +64,17 @@ parts get confused. It is not a source of values.
 datasheet.** A system that confuses the parts gives a convincing wrong
 answer. The correct answer is `NOT_FOUND` for the named part.
 
-> **Open labeling decision:** a row like this has `answer_value = NOT_FOUND`.
-> The validator therefore requires `category = unanswerable`, so you can't also
-> tag it `variant_trap`. Until this is settled, label such rows `unanswerable`
-> and record the decoy in `notes` (e.g. `trap: answer exists only in LM1117`).
-> Use `variant_trap` for questions where the named part *does* specify the value
-> and a confusable part prints a different one.
+How to label the two kinds of trap:
+
+1. **The answer exists only in a confusable part's datasheet.** Use
+   `answer_value = NOT_FOUND`, `bound = none` and `category = unanswerable`.
+   Start `notes` with `trap:` and name the decoy part, e.g.
+   `trap: answer exists only in LM1117 datasheet`. Never label these
+   `variant_trap`, because the validator requires `NOT_FOUND` rows to be
+   `unanswerable`.
+2. **The named part specifies the value and a confusable part prints a
+   different one.** Use `category = variant_trap` and the named part's
+   value, and name the decoy part and its value in `notes`.
 
 ## Page numbers depend on the revision
 
